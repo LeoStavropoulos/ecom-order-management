@@ -1,0 +1,161 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: notification-service
+    version: "1.0.0"
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: notification-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.example.common.event"
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: "com.example.common.event.OrderEvent"
+        interceptor.classes: com.example.common.observability.CorrelationIdConsumerInterceptor
+
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        interceptor.classes: com.example.common.observability.CorrelationIdProducerInterceptor
+
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+  # Retry configuration for Spring Retry
+  retry:
+    max-attempts: 5
+    initial-delay: 1000
+    multiplier: 2
+    max-delay: 30000
+
+# Actuator configuration for monitoring
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: always
+      show-components: always
+    metrics:
+      enabled: true
+    prometheus:
+      enabled: true
+    env:
+      enabled: true
+    info:
+      enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+        step: 60s
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        spring.kafka.consumer: true
+    tags:
+      application: ${spring.application.name}
+      version: ${spring.application.version}
+
+# Logging configuration
+logging:
+  level:
+    com.example.notification: DEBUG
+    com.example.common.observability: DEBUG
+    org.springframework.kafka: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level [%X{correlationId:-}] %logger{36} - %msg%n"
+
+# Notification Service Configuration
+notification:
+  kafka:
+    topic: ${NOTIFICATION_TOPIC:order-events}
+    group-id: ${NOTIFICATION_GROUP_ID:notification-service}
+
+  dlq-topic: ${NOTIFICATION_DLQ_TOPIC:notification-dlq}
+
+  # Channel configuration per event type
+  channels:
+    ORDER_CREATED: ["EMAIL", "SMS"]
+    ORDER_UPDATED: ["EMAIL"]
+    ORDER_CANCELLED: ["EMAIL", "SMS"]
+    ORDER_COMPLETED: ["EMAIL", "SMS"]
+
+  # Email sender configuration
+  email:
+    output-file: ${NOTIFICATION_EMAIL_FILE:notifications/emails.log}
+    failure-rate: ${NOTIFICATION_EMAIL_FAILURE_RATE:0.3}
+
+  # SMS sender configuration
+  sms:
+    output-file: ${NOTIFICATION_SMS_FILE:notifications/sms.log}
+    failure-rate: ${NOTIFICATION_SMS_FAILURE_RATE:0.2}
+
+  # Failed notifications storage
+  failed-notifications:
+    file: ${NOTIFICATION_FAILED_FILE:notifications/failed-notifications.json}
+
+---
+# Development profile
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+notification:
+  email:
+    failure-rate: 0.1  # Lower failure rate in dev
+  sms:
+    failure-rate: 0.05
+
+logging:
+  level:
+    com.example.notification: DEBUG
+
+---
+# Production profile
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+notification:
+  email:
+    failure-rate: 0.05  # Lower failure rate in production
+  sms:
+    failure-rate: 0.02
+
+logging:
+  level:
+    com.example.notification: INFO
+    root: WARN
+
+---
+# Test profile
+spring:
+  config:
+    activate:
+      on-profile: test
+
+notification:
+  email:
+    failure-rate: 0.0  # No failures in tests
+  sms:
+    failure-rate: 0.0
+
+logging:
+  level:
+    com.example.notification: DEBUG

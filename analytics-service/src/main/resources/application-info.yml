@@ -1,0 +1,18 @@
+info:
+  app:
+    name: "analytics-service"
+    description: "Analytics Service for E-commerce Order Management"
+    version: "1.0.0"
+  build:
+    timestamp: "@maven.build.timestamp@"
+  contact:
+    team: "E-commerce Platform Team"
+    email: "platform-team@example.com"
+  features:
+    - "Order Analytics"
+    - "MongoDB Storage"
+    - "Event Stream Processing"
+    - "Real-time Analytics"
+    - "Business Intelligence"
+    - "Data Aggregation"
+

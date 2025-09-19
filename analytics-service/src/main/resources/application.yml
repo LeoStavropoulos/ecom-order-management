@@ -1,0 +1,75 @@
+spring:
+  application:
+    name: analytics-service
+    version: "1.0.0"
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/analytics
+      database: analytics
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: analytics-service-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
+        spring.json.type.mapping: orderCreated:com.example.common.event.OrderCreatedEvent,orderProcessed:com.example.common.event.OrderProcessedEvent
+        interceptor.classes: com.example.common.observability.CorrelationIdConsumerInterceptor
+
+server:
+  port: 8084
+
+# Actuator configuration for monitoring
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: always
+      show-components: always
+    metrics:
+      enabled: true
+    prometheus:
+      enabled: true
+    env:
+      enabled: true
+    info:
+      enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+        step: 60s
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        spring.kafka.consumer: true
+    tags:
+      application: ${spring.application.name}
+      version: ${spring.application.version}
+
+# Logging configuration
+logging:
+  level:
+    com.example.analytics: DEBUG
+    com.example.common.observability: DEBUG
+    org.springframework.kafka: INFO
+    org.springframework.data.mongodb: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level [%X{correlationId:-}] %logger{36} - %msg%n"
+
+---
+spring:
+  config:
+    activate:
+      on-profile: test
+  data:
+    mongodb:
+      uri: mongodb://localhost:27018/analytics_test
+  kafka:
+    bootstrap-servers: localhost:29092

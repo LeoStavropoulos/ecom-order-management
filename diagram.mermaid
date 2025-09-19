@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant Client
+    participant API as Order API
+    participant OrderService as OrderService (DB)
+    participant Outbox as Outbox Publisher
+    participant Kafka as Kafka (order-events)
+    participant Notification as Notification Service
+    participant Analytics as Analytics Service
+
+    Client->>API: HTTP Request (Create/Update Order)
+    API->>OrderService: Persist Order + Outbox Entry
+    OrderService-->>API: HTTP Response
+    Outbox->>Kafka: Publish Order Event
+    Kafka->>Notification: Consume Order Event
+    Kafka->>Analytics: Consume Order Event

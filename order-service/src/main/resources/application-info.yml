@@ -1,0 +1,21 @@
+info:
+  app:
+    name: "@project.name@"
+    description: "E-commerce Order Management System"
+    version: "@project.version@"
+    encoding: "@project.build.sourceEncoding@"
+    java:
+      version: "@java.version@"
+  build:
+    timestamp: "@maven.build.timestamp@"
+  contact:
+    team: "E-commerce Platform Team"
+    email: "platform-team@example.com"
+  features:
+    - "Order Processing"
+    - "Event-Driven Architecture"
+    - "Observability & Monitoring"
+    - "Distributed Tracing"
+    - "Health Checks"
+    - "Metrics Collection"
+

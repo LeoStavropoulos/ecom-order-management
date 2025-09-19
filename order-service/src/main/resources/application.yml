@@ -1,0 +1,121 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: order-service
+    version: "1.0.0"
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/public_db
+    username: public_user
+    password: publicN3xt!
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate   # Flyway manages schema, don't let Hibernate auto-create
+    show-sql: true
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+
+  # Kafka Configuration
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      batch-size: 16384
+      linger-ms: 5
+      buffer-memory: 33554432
+      compression-type: gzip
+      properties:
+        interceptor.classes: com.example.common.observability.CorrelationIdProducerInterceptor
+    consumer:
+      group-id: order-service-group
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      properties:
+        spring.json.trusted.packages: "com.example.order.domain.event"
+        interceptor.classes: com.example.common.observability.CorrelationIdConsumerInterceptor
+
+# Actuator configuration for monitoring
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: always
+      show-components: always
+    metrics:
+      enabled: true
+    prometheus:
+      enabled: true
+    env:
+      enabled: true
+    info:
+      enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+        step: 60s
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        spring.kafka.producer: true
+        spring.kafka.consumer: true
+    tags:
+      application: ${spring.application.name}
+      version: ${spring.application.version}
+
+# Logging configuration
+logging:
+  level:
+    com.example.order: DEBUG
+    com.example.common.observability: DEBUG
+    org.springframework.kafka: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level [%X{correlationId:-}] %logger{36} - %msg%n"
+
+# Order Status Progression Configuration
+order:
+  status-progression:
+    enabled: true
+    # Interval to check for orders that need status progression (in milliseconds)
+    check-interval: 30000  # 30 seconds
+
+    # Delays for automatic status progression (in minutes)
+    delays:
+      unprocessed-to-processing: 2    # 2 minutes to simulate order validation
+      processing-to-processed: 5     # 5 minutes to simulate order fulfillment
+      processed-to-shipped: 10       # 10 minutes to simulate shipping preparation
+
+    # Maximum age of orders to process (in hours) - prevents processing very old orders
+    max-order-age-hours: 24
+
+    # Batch size for processing orders in each cycle
+    batch-size: 50
+
+# Outbox Publisher Configuration
+outbox:
+  publisher:
+    enabled: true
+    polling-interval: 5000  # 5 seconds
+    page-size: 100
+    max-retry-attempts: 5
+    retry-backoff-multiplier: 2.0
+    initial-retry-delay: 1000  # 1 second
+    max-retry-delay: 60000     # 60 seconds
+    topics:
+      order-events: order-events
+      dlq: order-events-dlq
